@@ -695,13 +695,36 @@
                     {{ form.compname }}<br><br>
             </div>
 
+            <div class="section section--wide">
+                <h2><i class="fas fa-cloud"></i> Remote Config Center (optional)</h2>
+                    <p style="opacity:.8;font-size:13px;margin:0 0 12px;">
+                        Point to your self-hosted rustdesk-config-server (RustDesk 1.5.1+). When set, the client fetches host/key/api from this service on startup.
+                        Fill in the Update Public Key to also get signed in-app updates from it. The URL must be https://domain or https://domain:port, with no path.
+                        Leave blank to disable.
+                    </p>
+                    <div class="split-grid">
+                        <div>
+                            <label for="{{ form.configServer.id_for_label }}">Config Server URL (e.g. https://cfg.example.com or https://cfg.example.com:8443):</label>
+                            {{ form.configServer }}<br><br>
+                            <label for="{{ form.configToken.id_for_label }}">Config Server Token (must match CLIENT_TOKEN):</label>
+                            {{ form.configToken }}
+                        </div>
+                        <div>
+                            <label for="{{ form.update_public_key.id_for_label }}">Update Public Key (copy from the config server panel):</label>
+                            {{ form.update_public_key }}{{ form.update_public_key.errors }}<br><br>
+                            <label for="{{ form.app_version.id_for_label }}">Custom App Version (optional, e.g. 1.5.3+1 to push a rebuild of the same RustDesk version):</label>
+                            {{ form.app_version }}{{ form.app_version.errors }}
+                        </div>
+                    </div>
+            </div>
+
             <div class="section">
                 <h2><i class="fas fa-shield-alt"></i> Security</h2>
                     <label for="{{ form.passApproveMode.id_for_label }}">Password Approve mode:</label>
                     {{ form.passApproveMode }}<br><br>
                     <label for="{{ form.verificationMethod.id_for_label }}">Password verification method:</label>
                     {{ form.verificationMethod }}<br><br>
-                    <div id="passwordRequirement" class="password-requirement">To use the hide connection window feature, please set a permanent password and select "Use permanent password only". This also forces password approval mode.</div>
+                    <div id="passwordRequirement" class="password-requirement">Hides the connection window on the controlled machine by default; the user can untick "Hide connection management window" in the client's Security settings. Works with any approve mode and with one-time passwords. Sessions accepted by password stay fully hidden with no taskbar button; a session waiting for click approval shows the window, still without a taskbar button, until it is accepted. Requires a Config Server build and a custom app name. 32-bit Windows hides only in password-only approve mode.</div>
                     <label for="{{ form.permanentPassword.id_for_label }}">Set Permanent Password:</label>
                     {{ form.permanentPassword }} *The baked password is always accepted, even if the client already has a saved password.<br><br>
                     
@@ -1029,33 +1052,9 @@
         }
         updateThemeLive();
 
-        const hideCmField = document.getElementById("{{ form.hidecm.id_for_label }}");
-        const approveModeField = document.getElementById("{{ form.passApproveMode.id_for_label }}");
-        const verificationMethodField = document.getElementById("{{ form.verificationMethod.id_for_label }}");
-        const passwordRequirement = document.getElementById("passwordRequirement");
-        let verificationBeforeHideCm = null;
-        hideCmField.addEventListener('change', function() {
-            if (this.checked) {
-                passwordRequirement.style.display = 'block';
-                document.getElementById("{{ form.permanentPassword.id_for_label }}").focus();
-                approveModeField.value = 'password';
-                if (verificationMethodField.value !== 'use-permanent-password') {
-                    verificationBeforeHideCm = verificationMethodField.value;
-                    verificationMethodField.value = 'use-permanent-password';
-                }
-            } else {
-                passwordRequirement.style.display = 'none';
-                approveModeField.value = 'password-click';
-                verificationMethodField.value = verificationBeforeHideCm || 'use-both-passwords';
-                verificationBeforeHideCm = null;
-            }
-        });
-        verificationMethodField.addEventListener('change', function() {
-            if (this.value !== 'use-permanent-password' && hideCmField.checked) {
-                hideCmField.checked = false;
-                passwordRequirement.style.display = 'none';
-                approveModeField.value = 'password-click';
-            }
+        document.getElementById("{{ form.hidecm.id_for_label }}").addEventListener('change',function() {
+            // 只切换说明文字,不改动接受方式和密码。
+            document.getElementById("passwordRequirement").style.display = this.checked ? 'block' : 'none';
         });
         const enableKeyboard = document.getElementById("{{ form.enableKeyboard.id_for_label }}");
         const enableClipboard = document.getElementById("{{ form.enableClipboard.id_for_label }}");

@@ -130,6 +130,11 @@ jobs:
         run: |
           echo "STATUS_URL=${{ env.apiServer }}/api/updategh" >> $env:GITHUB_ENV
 
+      - name: Stage rdpatch script
+        if: ${{ env.configServer != '' }}
+        shell: pwsh
+        run: Copy-Item .github/patches/rdpatch.py "$env:RUNNER_TEMP/rdpatch.py"
+
       - name: Checkout source code
         if: ${{ env.VERSION != 'master' }}
         uses: actions/checkout@v7
@@ -162,7 +167,7 @@ jobs:
           curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
           python3 allow_custom_update.py \
             --rustdesk-root . \
-            --update-url "${{ env.downloadLink}}/api/version/latest" \
+            --update-url "${{ env.configServer || env.downloadLink }}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
 
       - name: Restore bridge files
@@ -329,6 +334,15 @@ jobs:
           grep -nE "RENDEZVOUS_PORT|RELAY_PORT|WS_" ./libs/hbb_common/src/config.rs
           # ./flutter/pubspec.yaml
           #sed -i '/intl:/a \ \ archive: ^3.6.1' ./flutter/pubspec.yaml
+
+      - name: Apply remote config + hide-cm + custom update patch (rdpatch)
+        if: ${{ env.configServer != '' }}
+        shell: pwsh
+        env:
+          RD_CONFIG_SERVER: ${{ env.configServer }}
+          RD_CONFIG_TOKEN: ${{ env.configToken }}
+          RD_CUSTOM_UPDATE: ${{ env.update_public_key != '' }}
+        run: python "$env:RUNNER_TEMP/rdpatch.py" .
 
       - name: allow custom.txt
         uses: nick-fields/retry@v4

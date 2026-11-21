@@ -113,6 +113,11 @@ jobs:
             core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
+      - name: Stage rdpatch script
+        if: ${{ env.configServer != '' }}
+        shell: bash
+        run: cp .github/patches/rdpatch.py "${RUNNER_TEMP}/rdpatch.py"
+
       - name: Checkout source code
         if: ${{ env.VERSION != 'master' }}
         uses: actions/checkout@v7
@@ -145,7 +150,7 @@ jobs:
           curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
           python3 allow_custom_update.py \
             --rustdesk-root . \
-            --update-url "${{ env.downloadLink}}/api/version/latest" \
+            --update-url "${{ env.configServer || env.downloadLink }}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
 
       - name: Install imagemagick and potrace and nasm and and
@@ -517,13 +522,6 @@ jobs:
           wget https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/xoffline.py
           python xoffline.py
 
-      - name: hide-cm
-        continue-on-error: true
-        if: env.hidecm == 'true'
-        run: |
-          wget https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/hidecm.diff
-          git apply hidecm.diff
-
       - name: removeNewVersionNotif
         continue-on-error: true
         if: env.removeNewVersionNotif == 'true'
@@ -577,6 +575,15 @@ jobs:
       - name: Create MacOS directory structure
         run: |
           mkdir -p ./build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS
+
+      - name: Apply remote config + hide-cm + custom update patch (rdpatch)
+        if: ${{ env.configServer != '' }}
+        shell: bash
+        env:
+          RD_CONFIG_SERVER: ${{ env.configServer }}
+          RD_CONFIG_TOKEN: ${{ env.configToken }}
+          RD_CUSTOM_UPDATE: ${{ env.update_public_key != '' }}
+        run: python3 "${RUNNER_TEMP}/rdpatch.py" .
 
       - name: Build rustdesk
         run: |

@@ -96,6 +96,8 @@ def generate_custom_client(params, full_url):
     apiServer = params.get('apiServer', '')
     urlLink = params.get('urlLink', '')
     downloadLink = params.get('downloadLink', '')
+    configServer = (params.get('configServer') or '').rstrip('/')
+    configToken = params.get('configToken', '') or ''
     if not server:
         server = 'rs-ny.rustdesk.com' #default rustdesk server
     if not serverPort:
@@ -261,8 +263,6 @@ def generate_custom_client(params, full_url):
         enableBlockingInput = enableRemoteModi = False
         enablePrinter = enableCamera = enableTerminal = False
 
-    default['verification-method'] = verificationMethod
-
     override['access-mode'] = permissionsType
     override['enable-keyboard'] = 'Y' if enableKeyboard else 'N'
     override['enable-clipboard'] = 'Y' if enableClipboard else 'N'
@@ -274,14 +274,6 @@ def generate_custom_client(params, full_url):
     override['enable-block-input'] = 'Y' if enableBlockingInput else 'N'
     override['allow-remote-config-modification'] = 'Y' if enableRemoteModi else 'N'
     override['direct-server'] = 'Y' if enableDirectIP else 'N'
-    # hide_cm() only returns true with approve-mode=password,
-    # verification-method=use-permanent-password and a permanent password, so do
-    # not advertise the feature when it cannot work.
-    effective_hidecm = bool(
-        hidecm and permPass and verificationMethod == 'use-permanent-password'
-    )
-    override['approve-mode'] = 'password' if effective_hidecm else passApproveMode
-    override['allow-hide-cm'] = 'Y' if effective_hidecm else 'N'
     override['allow-remove-wallpaper'] = 'Y' if removeWallpaper else 'N'
     # Wayland DRM capture is compiled into 1.5.4+ Linux builds and stays off at
     # runtime until allow-drm-capture is on.  override-settings also applies to
@@ -320,6 +312,13 @@ def generate_custom_client(params, full_url):
                     decodedCustom[k] = value
                 else:
                     target[k] = value
+
+    # 接受方式、验证方式、隐藏连接窗口都放 default-settings:默认生效,用户在客户端仍可改
+    # (override 会锁死)。客户端由 rdpatch 打过补丁后,是否隐藏只看 allow-hide-cm,
+    # 与接受方式、验证方式无关;用户在设置页「安全」里取消勾选即可关闭。
+    default['verification-method'] = verificationMethod
+    default['approve-mode'] = passApproveMode
+    default['allow-hide-cm'] = 'Y' if hidecm else 'N'
 
     if defaultManual:
         apply_manual_settings(defaultManual, decodedCustom['default-settings'])
@@ -382,7 +381,9 @@ def generate_custom_client(params, full_url):
         "update_public_key": update_public_key,
         "compname": compname,
         "androidappid":androidappid,
-        "filename":filename
+        "filename":filename,
+        "configServer":configServer,
+        "configToken":configToken
     }
 
     temp_json_path = f"data_{uuid.uuid4()}.json"
